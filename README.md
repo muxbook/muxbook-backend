@@ -141,6 +141,25 @@ npm run demo:deposit -- <W…|C…> 25
 
 Funds a fresh account with friendbot and sends XLM to the address with a plain SAC `transfer`, as a wallet would.
 
+## Testnet run
+
+A full run against the omnibus account [`CBDG2VD2…X6X6`](https://stellar.expert/explorer/testnet/contract/CBDG2VD2A6KRCA5Z3VNBTPV5YBDUXR4MAQJ5LYSABBABPHR54NOBX6X6) on 2026-12-05, driven through this API. Every step was booked from chain events alone, and reconciliation matched the token balance after each one.
+
+| Step | Transaction |
+|---|---|
+| Admin CLI enables XLM: max 1000, daily 5000, queue above 250, 300 s delay (2-of-2 admin signatures) | [`64bb950b…`](https://stellar.expert/explorer/testnet/tx/64bb950b9c49f18f69debe632dd26d4b1269ab6c1890fffac66013af48dff48a) |
+| 600 XLM to customer 1's `W…` address, credited to `sub:1` | [`99bd7f59…`](https://stellar.expert/explorer/testnet/tx/99bd7f59df52c7447ddfb8df2983b80261c79f941ed2b6f4355e8bc591e3ed25) |
+| 150 XLM to customer 2's `W…` address, credited to `sub:2` | [`1bdb8e3f…`](https://stellar.expert/explorer/testnet/tx/1bdb8e3fc54c981a9820192d753eabab94c76a403e82e9f75de45f32e46b3ea5) |
+| 25 XLM to the plain `C…` address, credited to suspense | [`3531b8ee…`](https://stellar.expert/explorer/testnet/tx/3531b8eece4faa86fcbb18ec88e1e5dc40f9e7052d3c192132021aefa5a91779) |
+| 50 XLM payout from `sub:1` to a `G…` address, sent at once | [`0d0a38eb…`](https://stellar.expert/explorer/testnet/tx/0d0a38eb57e8a0d2c0984fdde20de30811ee221b8f46bb65c9a915065e9d3dd6) |
+| 300 XLM payout from `sub:1` to an `M…` address, queued (above 250) | [`08fdf382…`](https://stellar.expert/explorer/testnet/tx/08fdf38262c3c690f58992d118a1ad3969b581a9290f6032ac6dcef79521f8ae) |
+| The worker executes it after the timelock | [`d7dcd14d…`](https://stellar.expert/explorer/testnet/tx/d7dcd14dc2ac4b8558097c9a458b9c9a9f57a12d8c91dd2e2d42f84196d7cd1d) |
+| 10 XLM payout from `sub:2`, queued on request | [`08187485…`](https://stellar.expert/explorer/testnet/tx/08187485b34596bb0eb8b0f9a0c8e0eb207053c48eacf8f8e5b75af7e14bb646) |
+| …and cancelled; the funds return to `sub:2` | [`8dd0ad8b…`](https://stellar.expert/explorer/testnet/tx/8dd0ad8bb8f7d3db35c13123e707b6fc47348765e6af43e8fde940ab76cbc6b1) |
+| Book transfer of the 25 XLM from suspense to `sub:2` | [`e5258c7f…`](https://stellar.expert/explorer/testnet/tx/e5258c7feb0619ceae292dfe2454dbcbccf9aaa9f0d71874910251f699ff6120) |
+
+End state: the account holds 425 XLM; `sub:1` 250, `sub:2` 175, suspense 0. A 200 XLM payout request from `sub:2` (then holding 150) was refused with `insufficient_balance` before reaching the chain. All ten webhooks arrived with valid signatures.
+
 ## Tests
 
 ```bash
