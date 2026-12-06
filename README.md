@@ -158,7 +158,9 @@ A full run against the omnibus account [`CBDG2VD2…X6X6`](https://stellar.exper
 | …and cancelled; the funds return to `sub:2` | [`8dd0ad8b…`](https://stellar.expert/explorer/testnet/tx/8dd0ad8bb8f7d3db35c13123e707b6fc47348765e6af43e8fde940ab76cbc6b1) |
 | Book transfer of the 25 XLM from suspense to `sub:2` | [`e5258c7f…`](https://stellar.expert/explorer/testnet/tx/e5258c7feb0619ceae292dfe2454dbcbccf9aaa9f0d71874910251f699ff6120) |
 
-End state: the account holds 425 XLM; `sub:1` 250, `sub:2` 175, suspense 0. A 200 XLM payout request from `sub:2` (then holding 150) was refused with `insufficient_balance` before reaching the chain. All ten webhooks arrived with valid signatures.
+| 5 XLM payout from `sub:2`, sent from the [operations console](https://github.com/muxbook/muxbook-frontend) | [`f3e9acb8…`](https://stellar.expert/explorer/testnet/tx/f3e9acb8e9dfeb392fca8d1112c7e62ca592586ff8d8aba87f5e84e5903d0155) |
+
+End state: the account holds 420 XLM; `sub:1` 250, `sub:2` 170, suspense 0. A 200 XLM payout request from `sub:2` (then holding 150) was refused with `insufficient_balance` before reaching the chain. All ten webhooks arrived with valid signatures.
 
 ## Tests
 
