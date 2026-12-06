@@ -133,6 +133,15 @@ npm run dev               # API on :4000, plus indexer, reconciler, payout and w
 
 `npm run build && npm start` runs the compiled service; migrations also run at startup.
 
+### With Docker
+
+```bash
+cp .env.example .env      # fill in keys and API_KEY; DATABASE_URL is set by compose
+docker compose up -d      # Postgres + backend; API on 127.0.0.1:4000 (MUXBOOK_PORT to change)
+```
+
+The image runs as the `node` user and reports unhealthy when `/health` returns `503`. To run the image on its own, pass the variables from `.env.example` with `--env-file` and point `DATABASE_URL` at your Postgres.
+
 Keys: `FEE_PAYER_SECRET` pays fees and holds no customer funds. `OPERATOR_SECRETS` can move funds within the on-chain limits. Keep `ADMIN_SECRETS` off the API host.
 
 ### Send a test deposit (testnet)
