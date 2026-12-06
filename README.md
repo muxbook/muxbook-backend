@@ -59,6 +59,8 @@ If submission fails, the request is `failed` and its funds are released. If the 
 
 States: `submitting` → `submitted` → `sent`, or `submitted` → `queued` → `sent` | `cancelled`, or `failed`.
 
+A payout carries its transactions: `txHash` is the latest (the send, or the queue transaction while it waits), `queueTxHash` the one that queued it, and `cancelTxHash` the one that cancelled it.
+
 ### Reconciliation
 
 Every `RECONCILE_EVERY_MS` (and on `POST /v1/reconciliations/run`) the reconciler indexes to the latest ledger, reads `balance(C…)` by simulation, and compares only if the simulation ran at the ledger the index reached; otherwise it retries. Results: `matched`, `mismatch` (also sent as a webhook), `indexer_behind`, or `error`. It also reports overdrawn sub-accounts.

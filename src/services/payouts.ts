@@ -24,7 +24,12 @@ export interface PayoutRequest {
   state: PayoutState;
   chainPayoutId: string | null;
   releaseAt: string | null;
+  /** The latest transaction: the send, or the queue transaction while queued. */
   txHash: string | null;
+  /** The transaction that queued the payout, for queued payouts. */
+  queueTxHash: string | null;
+  /** The transaction that cancelled the payout, once cancelled. */
+  cancelTxHash: string | null;
   error: string | null;
   createdAt: string;
   updatedAt: string;
@@ -53,6 +58,8 @@ interface PayoutRow {
   chain_payout_id: string | null;
   release_at: Date | null;
   tx_hash: string | null;
+  queue_tx_hash: string | null;
+  cancel_tx_hash: string | null;
   error: string | null;
   created_at: Date;
   updated_at: Date;
@@ -325,6 +332,8 @@ function toPayout(row: PayoutRow): PayoutRequest {
     chainPayoutId: row.chain_payout_id,
     releaseAt: row.release_at?.toISOString() ?? null,
     txHash: row.tx_hash,
+    queueTxHash: row.queue_tx_hash,
+    cancelTxHash: row.cancel_tx_hash,
     error: row.error,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),

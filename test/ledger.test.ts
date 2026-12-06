@@ -179,6 +179,37 @@ describe.skipIf(!url)("ledger (postgres)", () => {
     expect(hooks.rows.map((r) => r.event_type)).toEqual(["deposit.received", "payout.sent"]);
   });
 
+  it("keeps the queue and cancel transactions of a cancelled payout", async () => {
+    await apply(deposit(1n, 500n));
+    const reference = "22".repeat(32);
+    await pool.query(
+      `insert into payout_requests (idempotency_key, sub_id, token, destination, amount, reference, mode, state)
+       values ('k2', 1, $1, $2, 300, $3, 'queued', 'submitted')`,
+      [token, randomAccount(), reference],
+    );
+
+    const queued = omnibusEvent("payout_queued", [u64(1n)], {
+      id: u64(8n),
+      to: addr(randomAccount()),
+      amount: i128(300n),
+      reference: ref(0x22),
+      release_at: u64(2_000_000_000n),
+    });
+    await apply(queued);
+    const cancelled = omnibusEvent("payout_cancelled", [u64(1n)], { id: u64(8n), amount: i128(300n) });
+    await apply(cancelled);
+
+    const row = await pool.query(
+      "select state, tx_hash, queue_tx_hash, cancel_tx_hash from payout_requests where idempotency_key = 'k2'",
+    );
+    expect(row.rows[0]).toEqual({
+      state: "cancelled",
+      tx_hash: queued.txHash,
+      queue_tx_hash: queued.txHash,
+      cancel_tx_hash: cancelled.txHash,
+    });
+  });
+
   it("rejects an unbalanced journal entry at commit", async () => {
     await expect(
       withTransaction(pool, async (client) => {

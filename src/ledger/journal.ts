@@ -87,7 +87,7 @@ async function settleRequests(client: Client, raw: RawEvent, event: ChainEvent):
     case "payout_queued":
       await client.query(
         `update payout_requests
-            set state = 'queued', chain_payout_id = $2, tx_hash = $3,
+            set state = 'queued', chain_payout_id = $2, tx_hash = $3, queue_tx_hash = $3,
                 release_at = to_timestamp($4), error = null, updated_at = now()
           where reference = $1 and state <> 'sent'`,
         [event.reference, event.payoutId.toString(), raw.txHash, Number(event.releaseAt)],
@@ -95,8 +95,10 @@ async function settleRequests(client: Client, raw: RawEvent, event: ChainEvent):
       break;
     case "payout_cancelled":
       await client.query(
-        "update payout_requests set state = 'cancelled', updated_at = now() where chain_payout_id = $1",
-        [event.payoutId.toString()],
+        `update payout_requests
+            set state = 'cancelled', cancel_tx_hash = $2, updated_at = now()
+          where chain_payout_id = $1`,
+        [event.payoutId.toString(), raw.txHash],
       );
       break;
     case "book_transfer":
