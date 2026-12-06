@@ -176,11 +176,15 @@ End state: the account holds 420 XLM; `sub:1` 250, `sub:2` 170, suspense 0. A 20
 ## Tests
 
 ```bash
-npm test                                                     # unit tests
+npm test                                                     # unit and API tests
 TEST_DATABASE_URL=postgres://… npm test                      # plus ledger tests on a real Postgres (the database is wiped)
 ```
 
-The ledger tests apply real event sequences (deposits, immediate and queued payouts, cancellation, book transfers, clawbacks) and check balances, idempotency, request settlement, webhook outbox rows, and the balanced-entry trigger.
+The ledger tests apply real event sequences (deposits, immediate and queued payouts, cancellation, book transfers, clawbacks) and check balances, idempotency, request settlement, webhook outbox rows, and the balanced-entry trigger. The API tests exercise authentication, validation, error codes and the health check over HTTP.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md): setup, the rules the ledger must keep, migrations, and how tests are organised.
 
 ## License
 
