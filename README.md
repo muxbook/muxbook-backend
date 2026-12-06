@@ -69,7 +69,7 @@ All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in 
 
 | Method | Path | |
 |---|---|---|
-| GET | `/health` | Liveness and indexer status (no auth) |
+| GET | `/health` | Database and indexer status, no auth. `503` when the database is unreachable or the last indexer run failed |
 | GET | `/v1/overview` | Ledger totals per token, latest reconciliation, indexer status |
 | GET | `/v1/tokens` | Watched tokens with symbol and decimals |
 | GET | `/v1/config` | On-chain signers, thresholds, pause state, policies, daily spend |

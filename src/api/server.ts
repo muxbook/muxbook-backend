@@ -106,10 +106,18 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
 
   // ---------- public ----------
 
-  app.get("/health", async () => {
-    const status = deps.indexer.getStatus();
-    await deps.pool.query("select 1");
-    return { ok: true, indexer: status };
+  // 503 when the database is unreachable or the last indexer run failed, so
+  // load balancers and uptime checks see the problem, not just a crash.
+  app.get("/health", async (_request, reply) => {
+    const indexer = deps.indexer.getStatus();
+    let database = true;
+    try {
+      await deps.pool.query("select 1");
+    } catch {
+      database = false;
+    }
+    const ok = database && indexer.lastError === null;
+    return reply.status(ok ? 200 : 503).send({ ok, database, indexer });
   });
 
   // ---------- authenticated ----------
