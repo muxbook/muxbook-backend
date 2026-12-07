@@ -67,6 +67,8 @@ Every `RECONCILE_EVERY_MS` (and on `POST /v1/reconciliations/run`) the reconcile
 
 ## API
 
+The same routes are described in [docs/openapi.yaml](docs/openapi.yaml); a test fails if the two drift apart.
+
 All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in the token's base units (XLM has 7 decimals). Errors are `{ "error": { "code", "message" } }`.
 
 | Method | Path | |

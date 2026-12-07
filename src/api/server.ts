@@ -72,8 +72,13 @@ const createBookTransfer = z.object({
   amount,
 });
 
-export async function buildServer(deps: Deps): Promise<FastifyInstance> {
+export async function buildServer(
+  deps: Deps,
+  /** Called for every route as it is registered. Tests use it to compare the routes with the OpenAPI description. */
+  onRoute?: (method: string, url: string) => void,
+): Promise<FastifyInstance> {
   const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
+  if (onRoute) app.addHook("onRoute", (route) => [route.method].flat().forEach((m) => onRoute(m, route.url)));
   await app.register(cors, { origin: false });
 
   app.setErrorHandler((error, _request, reply) => {

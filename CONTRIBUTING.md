@@ -35,7 +35,7 @@ Add a new numbered file in `migrations/`; never edit one that has been released,
 - Errors are `ServiceError`s with a stable `code`. Clients match on codes, so don't rename them.
 - Every route that moves money takes an idempotency key.
 - Add a test in `test/api.test.ts` for new routes: authentication, validation and the error codes they return.
-- Update the API table in the README.
+- Update the API table in the README and `docs/openapi.yaml`. A test compares the OpenAPI paths with the registered routes.
 
 ## Tests
 

@@ -219,3 +219,34 @@ describe("api", () => {
     });
   });
 });
+
+describe("openapi description", () => {
+  it("documents exactly the routes the server registers", async () => {
+    const { readFile } = await import("node:fs/promises");
+    const doc = await readFile(new URL("../docs/openapi.yaml", import.meta.url), "utf8");
+
+    // Two-space keys under `paths:` are paths, four-space keys are methods.
+    const documented = new Set<string>();
+    let path = "";
+    let inPaths = false;
+    for (const line of doc.split("\n")) {
+      if (/^\S/.test(line)) inPaths = line.startsWith("paths:");
+      if (!inPaths) continue;
+      const route = /^ {2}(\/\S*):\s*$/.exec(line);
+      if (route) path = route[1]!.replace(/\{(\w+)\}/g, ":$1");
+      const method = /^ {4}(get|post|put|delete):\s*$/.exec(line);
+      if (method && path) documented.add(`${method[1]!.toUpperCase()} ${path}`);
+    }
+
+    const registered = new Set<string>();
+    const app = await buildServer(fakeDeps(), (method, url) => {
+      if (method !== "HEAD" && method !== "OPTIONS") registered.add(`${method} ${url}`);
+    });
+    await app.ready();
+    await app.close();
+
+    expect([...registered].filter((r) => !documented.has(r))).toEqual([]);
+    expect([...documented].filter((d) => !registered.has(d))).toEqual([]);
+    expect(documented.size).toBeGreaterThan(20);
+  });
+});

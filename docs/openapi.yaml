@@ -1,0 +1,246 @@
+openapi: 3.1.0
+info:
+  title: Muxbook backend API
+  version: 0.1.0
+  description: |
+    Customer ledger, payouts and reconciliation for a Muxbook omnibus account.
+    Every `/v1` route needs `Authorization: Bearer <API_KEY>`. Amounts are
+    strings in the token's base units (XLM has 7 decimals). Ids of
+    sub-accounts are unsigned 64-bit integers, accepted as strings or numbers.
+    Errors are `{ "error": { "code", "message" } }`.
+servers:
+  - url: http://127.0.0.1:4000
+security:
+  - bearer: []
+paths:
+  /health:
+    get:
+      summary: Database and indexer status
+      security: []
+      responses:
+        "200": { description: Healthy }
+        "503": { description: The database is unreachable or the last indexer run failed }
+  /v1/overview:
+    get:
+      summary: Ledger totals per token, latest reconciliation and indexer status
+      responses:
+        "200": { description: OK }
+  /v1/tokens:
+    get:
+      summary: Watched tokens with symbol and decimals
+      responses:
+        "200": { description: OK }
+  /v1/config:
+    get:
+      summary: On-chain signers, thresholds, pause state, policies and daily spend
+      responses:
+        "200": { description: OK }
+  /v1/customers:
+    get:
+      summary: List customers with balances
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: q, in: query, description: Name, external reference or sub-account number, schema: { type: string } }
+      responses:
+        "200": { description: "`{ customers, total }`" }
+    post:
+      summary: Register a customer and get a W… deposit address
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label: { type: string, maxLength: 200 }
+                externalRef: { type: string, maxLength: 200 }
+      responses:
+        "201": { description: Created }
+        "409": { description: The external reference is already used }
+  /v1/customers/{subId}:
+    get:
+      summary: A customer's balance, in-flight and available amounts per token
+      parameters:
+        - $ref: "#/components/parameters/subId"
+      responses:
+        "200": { description: OK }
+        "404": { description: Unknown customer }
+  /v1/customers/{subId}/entries:
+    get:
+      summary: Journal lines for the customer, newest first
+      parameters:
+        - $ref: "#/components/parameters/subId"
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: before, in: query, description: Entry id to continue after, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+  /v1/customers/{subId}/entries.csv:
+    get:
+      summary: The customer's whole journal as a CSV download, oldest first
+      parameters:
+        - $ref: "#/components/parameters/subId"
+      responses:
+        "200": { description: CSV, content: { text/csv: {} } }
+        "404": { description: Unknown customer }
+  /v1/sub-accounts/unregistered:
+    get:
+      summary: Funded sub-accounts that have no customer
+      responses:
+        "200": { description: OK }
+  /v1/suspense:
+    get:
+      summary: Suspense balance and the deposits that landed there
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200": { description: OK }
+  /v1/addresses/{address}:
+    get:
+      summary: Whose address is this? Decodes G, M, C and W addresses
+      parameters:
+        - { name: address, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK }
+        "400": { description: Not a Stellar address }
+  /v1/payouts:
+    get:
+      summary: List payout requests
+      parameters:
+        - { name: state, in: query, schema: { enum: [submitting, submitted, queued, sent, cancelled, failed] } }
+        - { name: subId, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { description: "`{ payouts }`" }
+    post:
+      summary: Request a payout from a customer's sub-account
+      description: Repeating a request with the same idempotency key returns the original; reusing the key with different parameters is a 409.
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subId, token, destination, amount]
+              properties:
+                subId: { type: string }
+                token: { type: string, description: A watched token contract id }
+                destination: { type: string, description: A G…, M…, C… or W… address }
+                amount: { type: string, description: Positive integer in base units }
+                queue: { type: boolean, description: Queue behind the timelock even when the amount is under the threshold }
+      responses:
+        "201": { description: Accepted }
+        "400": { description: Invalid request or missing idempotency key }
+        "409": { description: Idempotency key reused with different parameters }
+        "422": { description: Refused, for example insufficient available balance or a policy limit }
+  /v1/payouts/{id}:
+    get:
+      summary: One payout request
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: OK }
+        "404": { description: Unknown payout }
+  /v1/payouts/{id}/cancel:
+    post:
+      summary: Cancel a queued payout on chain
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: The updated payout }
+        "409": { description: The payout is not queued }
+  /v1/payouts/{id}/execute:
+    post:
+      summary: Execute a queued payout after its timelock
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200": { description: The updated payout }
+        "409": { description: Not queued, or not yet releasable }
+  /v1/book-transfers:
+    get:
+      summary: List book transfers
+      parameters:
+        - { name: subId, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { description: "`{ bookTransfers }`" }
+    post:
+      summary: Move value between two sub-accounts (fromSub 0 assigns suspense funds)
+      parameters:
+        - $ref: "#/components/parameters/idempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fromSub, toSub, token, amount]
+              properties:
+                fromSub: { type: string }
+                toSub: { type: string }
+                token: { type: string }
+                amount: { type: string }
+      responses:
+        "201": { description: Accepted }
+        "422": { description: Refused }
+  /v1/events:
+    get:
+      summary: Indexed chain events, newest first
+      parameters:
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: before, in: query, description: Event id to continue after, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200": { description: "`{ events }`" }
+  /v1/reconciliations:
+    get:
+      summary: Reconciliation history
+      parameters:
+        - { name: token, in: query, schema: { type: string } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+      responses:
+        "200": { description: "`{ reconciliations }`" }
+  /v1/reconciliations/run:
+    post:
+      summary: Reconcile every watched token now
+      responses:
+        "200": { description: "`{ reconciliations }`" }
+  /v1/webhooks:
+    get:
+      summary: Webhook deliveries with attempts and last error
+      parameters:
+        - { name: status, in: query, schema: { enum: [delivered, pending, failed] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200": { description: "`{ deliveries }`" }
+  /v1/webhooks/{id}/retry:
+    post:
+      summary: Give an undelivered notification a fresh set of attempts
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "202": { description: Scheduled }
+        "404": { description: Delivered, or unknown }
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    subId:
+      name: subId
+      in: path
+      required: true
+      description: Sub-account number, an unsigned 64-bit integer
+      schema: { type: string }
+    idempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: A unique key per logical request. May instead be sent as `idempotencyKey` in the body.
+      schema: { type: string, maxLength: 200 }
