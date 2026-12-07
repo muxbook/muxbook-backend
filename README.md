@@ -43,6 +43,8 @@ Postings are signed: debits positive, credits negative.
 | `book_transfer` A → B | `sub:A` | `sub:B` |
 | token `clawback` from `C…` | `clawback` | `onchain` |
 
+A step-by-step example with real postings is in [docs/worked-example.md](docs/worked-example.md).
+
 Deposits to a `W…` id that was never handed out are still credited to that sub-account and listed under `GET /v1/sub-accounts/unregistered`. New customers never get an id that has already received funds.
 
 ### Payout safety
