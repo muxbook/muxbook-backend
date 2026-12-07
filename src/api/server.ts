@@ -8,6 +8,7 @@ import type { Config } from "../config.js";
 import type { Pool } from "../db/pool.js";
 import type { Indexer } from "../indexer/indexer.js";
 import { availableBalance, inFlight, subBalance } from "../ledger/journal.js";
+import { safeCell, toCsv } from "../ledger/csv.js";
 import { entriesFor, listEvents, tokenTotals } from "../ledger/queries.js";
 import { subAccount } from "../ledger/postings.js";
 import { parseAddress } from "../stellar/addresses.js";
@@ -197,6 +198,27 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
           .object({ limit: z.coerce.number().int().min(1).max(200).default(50), before: z.string().regex(/^\d+$/).optional() })
           .parse(request.query);
         return { entries: await entriesFor(deps.pool, subAccount(subId), query.limit, query.before) };
+      });
+
+      // The customer's whole journal as CSV, oldest first, for statements and audits.
+      v1.get("/customers/:subId/entries.csv", async (request, reply) => {
+        const subId = u64.parse((request.params as { subId: string }).subId);
+        await deps.customers.get(subId);
+        const lines: string[][] = [];
+        let before: string | undefined;
+        for (;;) {
+          const batch = await entriesFor(deps.pool, subAccount(subId), 200, before);
+          for (const e of batch) {
+            lines.push([e.closedAt, String(e.ledger), e.kind, e.token, e.change, safeCell(e.description), e.txHash]);
+          }
+          if (batch.length < 200) break;
+          before = batch[batch.length - 1]!.entryId;
+        }
+        lines.reverse();
+        return reply
+          .header("content-type", "text/csv; charset=utf-8")
+          .header("content-disposition", `attachment; filename="customer-${subId}-journal.csv"`)
+          .send(toCsv(["closed_at", "ledger", "kind", "token", "change", "description", "tx_hash"], lines));
       });
 
       v1.get("/sub-accounts/unregistered", async () => ({ subAccounts: await deps.customers.unregistered() }));

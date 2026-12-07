@@ -79,6 +79,7 @@ All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in 
 | GET | `/v1/customers?limit&offset&q` | Customers with balances |
 | GET | `/v1/customers/:subId` | Balance, in-flight and available amounts per token |
 | GET | `/v1/customers/:subId/entries` | Journal lines for the customer |
+| GET | `/v1/customers/:subId/entries.csv` | The customer's whole journal as a CSV download, oldest first |
 | GET | `/v1/addresses/:address` | Whose address is this? Decodes `G/M/C/W` and finds the customer |
 | GET | `/v1/sub-accounts/unregistered` | Funded sub-accounts with no customer |
 | GET | `/v1/suspense` | Suspense balance and the deposits that landed there |

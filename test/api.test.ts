@@ -148,6 +148,19 @@ describe("api", () => {
     });
   });
 
+  describe("journal export", () => {
+    it("requires the API key", async () => {
+      const res = await app.inject({ method: "GET", url: "/v1/customers/1/entries.csv" });
+      expect(res.statusCode).toBe(401);
+    });
+
+    it("is 404 for a customer that does not exist", async () => {
+      const res = await app.inject({ method: "GET", url: "/v1/customers/9/entries.csv", headers: auth });
+      expect(res.statusCode).toBe(404);
+      expect(res.json().error.code).toBe("not_found");
+    });
+  });
+
   describe("addresses", () => {
     it("explains a W address of the omnibus account", async () => {
       const res = await app.inject({
