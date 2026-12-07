@@ -11,7 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../src/db/migrate.js";
 import { createPool, withTransaction, type Pool } from "../src/db/pool.js";
 import { backoffSeconds, MAX_ATTEMPTS, signPayload, WebhookDispatcher } from "../src/webhooks/dispatcher.js";
-import { enqueueWebhook } from "../src/webhooks/outbox.js";
+import { enqueueWebhook, listDeliveries, retryDelivery } from "../src/webhooks/outbox.js";
 
 describe("signPayload", () => {
   const secret = "0123456789abcdef";
@@ -158,5 +158,29 @@ describe.skipIf(!url)("WebhookDispatcher (postgres)", () => {
     await enqueue("deposit.received", { n: 3 });
     await new WebhookDispatcher(pool, endpoint, secret).deliverDue();
     expect(received.map((r) => JSON.parse(r.body).data.n)).toEqual([1, 2, 3]);
+  });
+
+  it("lists deliveries by status and retries an abandoned one", async () => {
+    await enqueue("deposit.received", { n: 1 });
+    await enqueue("payout.sent", { n: 2 });
+    await enqueue("payout.failed", { n: 3 });
+    const dispatcher = new WebhookDispatcher(pool, endpoint, secret);
+    await pool.query("update webhook_deliveries set attempts = $1, last_error = 'HTTP 500' where id = 3", [MAX_ATTEMPTS]);
+    await pool.query("update webhook_deliveries set next_attempt_at = now() + interval '1 hour' where id = 2");
+    await dispatcher.deliverDue(); // sends #1 only
+
+    const status = async (s?: "delivered" | "pending" | "failed") =>
+      (await listDeliveries(pool, { status: s, limit: 50, offset: 0 }, MAX_ATTEMPTS)).map((d) => [d.id, d.status]);
+    expect(await status()).toEqual([["3", "failed"], ["2", "pending"], ["1", "delivered"]]);
+    expect(await status("failed")).toEqual([["3", "failed"]]);
+
+    expect(await retryDelivery(pool, "3")).toBe(true);
+    expect(await dispatcher.deliverDue()).toBe(1);
+    expect(await status("delivered")).toEqual([["3", "delivered"], ["1", "delivered"]]);
+
+    // A delivered or unknown notification can't be retried.
+    expect(await retryDelivery(pool, "3")).toBe(false);
+    expect(await retryDelivery(pool, "999")).toBe(false);
+    expect(await retryDelivery(pool, "abc")).toBe(false);
   });
 });

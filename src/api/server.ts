@@ -16,10 +16,12 @@ import type { Chain } from "../stellar/chain.js";
 import { jsonSafe } from "../stellar/events.js";
 import type { BookTransfers } from "../services/bookTransfers.js";
 import type { Customers } from "../services/customers.js";
-import { ServiceError } from "../services/errors.js";
+import { notFound, ServiceError } from "../services/errors.js";
 import type { Payouts } from "../services/payouts.js";
 import type { Reconciler } from "../services/reconciler.js";
 import type { TokenDirectory } from "../services/tokens.js";
+import { MAX_ATTEMPTS } from "../webhooks/dispatcher.js";
+import { listDeliveries, retryDelivery } from "../webhooks/outbox.js";
 
 export interface Deps {
   config: Config;
@@ -320,6 +322,19 @@ export async function buildServer(deps: Deps): Promise<FastifyInstance> {
           .object({ limit: z.coerce.number().int().min(1).max(200).default(50), token: z.string().optional() })
           .parse(request.query);
         return { reconciliations: await deps.reconciler.list(query.limit, query.token) };
+      });
+
+      // webhook outbox
+
+      v1.get("/webhooks", async (request) => {
+        const query = page.extend({ status: z.enum(["delivered", "pending", "failed"]).optional() }).parse(request.query);
+        return { deliveries: await listDeliveries(deps.pool, query, MAX_ATTEMPTS) };
+      });
+
+      v1.post("/webhooks/:id/retry", async (request, reply) => {
+        const { id } = request.params as { id: string };
+        if (!(await retryDelivery(deps.pool, id))) throw notFound(`undelivered webhook ${id}`);
+        return reply.status(202).send({ id, status: "pending" });
       });
 
       v1.post("/reconciliations/run", async () => ({ reconciliations: await deps.reconciler.runAll() }));

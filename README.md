@@ -91,6 +91,8 @@ All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in 
 | POST | `/v1/book-transfers` | `{ fromSub, toSub, token, amount }` with an `Idempotency-Key` header. `fromSub: 0` assigns suspense funds |
 | GET | `/v1/book-transfers?subId` | Book transfers |
 | GET | `/v1/events?kind&before` | Indexed chain events |
+| GET | `/v1/webhooks?status` | Webhook deliveries with their attempts and last error. `status` is `delivered`, `pending` or `failed` (all attempts used) |
+| POST | `/v1/webhooks/:id/retry` | Give an undelivered notification a fresh set of attempts |
 | GET | `/v1/reconciliations?token` | Reconciliation history |
 | POST | `/v1/reconciliations/run` | Reconcile now |
 
