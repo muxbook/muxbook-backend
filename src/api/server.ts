@@ -5,6 +5,7 @@ import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest }
 import { z } from "zod";
 
 import type { Config } from "../config.js";
+import { collectSnapshot, renderMetrics } from "../metrics.js";
 import type { Pool } from "../db/pool.js";
 import type { Indexer } from "../indexer/indexer.js";
 import { availableBalance, inFlight, subBalance } from "../ledger/journal.js";
@@ -152,6 +153,12 @@ export async function buildServer(
             reconciliation: latest.find((r) => r.token === t.token) ?? null,
           })),
         };
+      });
+
+      // Prometheus text format. Prometheus can send the API key as a bearer token.
+      v1.get("/metrics", async (_request, reply) => {
+        const snapshot = await collectSnapshot(deps.pool, deps.indexer.getStatus(), deps.config.WATCH_TOKENS, await deps.reconciler.latest());
+        return reply.header("content-type", "text/plain; version=0.0.4; charset=utf-8").send(renderMetrics(snapshot));
       });
 
       v1.get("/tokens", async () => ({ tokens: await deps.tokens.all() }));

@@ -75,6 +75,7 @@ All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in 
 |---|---|---|
 | GET | `/health` | Database and indexer status, no auth. `503` when the database is unreachable or the last indexer run failed |
 | GET | `/v1/overview` | Ledger totals per token, latest reconciliation, indexer status |
+| GET | `/v1/metrics` | Prometheus metrics: indexer lag and health, payouts by state, ledger totals per token, webhook backlog, latest reconciliation result. Prometheus can send the API key with `authorization: { credentials: … }` |
 | GET | `/v1/tokens` | Watched tokens with symbol and decimals |
 | GET | `/v1/config` | On-chain signers, thresholds, pause state, policies, daily spend |
 | POST | `/v1/customers` | Register a customer `{ label?, externalRef? }`; returns the `W…` deposit address |

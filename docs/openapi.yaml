@@ -25,6 +25,11 @@ paths:
       summary: Ledger totals per token, latest reconciliation and indexer status
       responses:
         "200": { description: OK }
+  /v1/metrics:
+    get:
+      summary: Prometheus metrics (indexer lag and health, payouts by state, ledger totals, webhook backlog, reconciliation result)
+      responses:
+        "200": { description: Prometheus text format, content: { text/plain: {} } }
   /v1/tokens:
     get:
       summary: Watched tokens with symbol and decimals
