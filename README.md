@@ -101,6 +101,8 @@ All `/v1` routes need `Authorization: Bearer <API_KEY>`. Amounts are strings in 
 
 Repeating a `POST /v1/payouts` or `/v1/book-transfers` with the same idempotency key returns the original request; reusing the key with different parameters returns `409`.
 
+Scrape settings and alert rules are in [docs/monitoring.md](docs/monitoring.md).
+
 ## Webhooks
 
 Set `WEBHOOK_URL` and `WEBHOOK_SECRET`. Each delivery is a `POST` with body `{ id, type, createdAt, data }` and header:
