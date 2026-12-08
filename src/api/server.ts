@@ -24,6 +24,8 @@ import type { TokenDirectory } from "../services/tokens.js";
 import { MAX_ATTEMPTS } from "../webhooks/dispatcher.js";
 import { listDeliveries, retryDelivery } from "../webhooks/outbox.js";
 
+import { createThrottle } from "./throttle.js";
+
 export interface Deps {
   config: Config;
   pool: Pool;
@@ -99,12 +101,23 @@ export async function buildServer(
   });
 
   const expectedKey = Buffer.from(deps.config.API_KEY);
+  // Ten wrong keys per client address per 15 minutes.
+  const keyThrottle = createThrottle({ perClient: 10, windowMs: 15 * 60 * 1000 });
   const requireKey = async (request: FastifyRequest, reply: FastifyReply) => {
+    const blocked = keyThrottle.blockedFor(request.ip);
+    if (blocked > 0) {
+      return reply
+        .status(429)
+        .header("retry-after", String(blocked))
+        .send({ error: { code: "too_many_attempts", message: `too many wrong API keys; try again in ${blocked} seconds` } });
+    }
     const header = request.headers.authorization ?? "";
     const given = Buffer.from(header.startsWith("Bearer ") ? header.slice(7) : "");
     if (given.length !== expectedKey.length || !timingSafeEqual(given, expectedKey)) {
+      keyThrottle.fail(request.ip);
       return reply.status(401).send({ error: { code: "unauthorized", message: "missing or invalid API key" } });
     }
+    keyThrottle.succeed(request.ip);
   };
 
   const tokenSet = new Set(deps.config.WATCH_TOKENS);
