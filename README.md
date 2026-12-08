@@ -128,6 +128,7 @@ npm run admin -- unpause
 npm run admin -- add-signer <G…|hex> <admin|operator>
 npm run admin -- remove-signer <G…|hex>
 npm run admin -- set-thresholds <admin> <operator>
+npm run admin -- upgrade <wasm-hash>       # after `stellar contract upload`; needs the admin threshold
 ```
 
 ## Run it

@@ -9,6 +9,7 @@
  *   npm run admin -- add-signer <G…|hex> <admin|operator>
  *   npm run admin -- remove-signer <G…|hex>
  *   npm run admin -- set-thresholds <admin> <operator>
+ *   npm run admin -- upgrade <wasm-hash>
  *
  * Amounts are in whole tokens ("100" or "100.5") and are converted to base
  * units with the token's `decimals()`.
@@ -21,6 +22,7 @@ import { parseArgs } from "node:util";
 import { Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
 
 import { loadConfig } from "../config.js";
+import { wasmHashArg } from "./args.js";
 import { scv, Chain } from "../stellar/chain.js";
 import { formatUnits, parseUnits } from "../units.js";
 
@@ -64,9 +66,12 @@ async function main(): Promise<void> {
         [scv.u32(Number(need(rest[0], "admin threshold"))), scv.u32(Number(need(rest[1], "operator threshold")))],
         admins(),
       );
+    case "upgrade":
+      // The Wasm must already be uploaded (`stellar contract upload`).
+      return run("upgrade", [wasmHashArg(need(rest[0], "Wasm hash"))], admins());
     default:
       console.log(
-        "commands: info | set-policy | remove-policy | pause | unpause | add-signer | remove-signer | set-thresholds",
+        "commands: info | set-policy | remove-policy | pause | unpause | add-signer | remove-signer | set-thresholds | upgrade",
       );
       process.exitCode = command ? 1 : 0;
   }
