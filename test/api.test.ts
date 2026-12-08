@@ -122,6 +122,22 @@ describe("api", () => {
       }
     });
 
+    it("stops a client that keeps guessing, but not other clients or the right key from them", async () => {
+      const guess = (remoteAddress: string, key: string) =>
+        app.inject({ method: "GET", url: "/v1/tokens", remoteAddress, headers: { authorization: `Bearer ${key}` } });
+
+      for (let i = 0; i < 10; i++) expect((await guess("10.0.0.9", `wrong-${i}`)).statusCode).toBe(401);
+      const blocked = await guess("10.0.0.9", "wrong-again");
+      expect(blocked.statusCode).toBe(429);
+      expect(blocked.json().error.code).toBe("too_many_attempts");
+      expect(Number(blocked.headers["retry-after"])).toBeGreaterThan(0);
+      // Even the right key is refused from the blocked address while it is blocked...
+      expect((await guess("10.0.0.9", API_KEY)).statusCode).toBe(429);
+      // ...but other clients are unaffected.
+      expect((await guess("10.0.0.10", API_KEY)).statusCode).not.toBe(401);
+      expect((await guess("10.0.0.10", API_KEY)).statusCode).not.toBe(429);
+    });
+
     it("rejects the key without the Bearer scheme", async () => {
       const res = await app.inject({
         method: "GET",
