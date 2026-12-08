@@ -191,6 +191,8 @@ npm test                                                     # unit and API test
 TEST_DATABASE_URL=postgres://… npm test                      # plus ledger tests on a real Postgres (the database is wiped)
 ```
 
+Wrong API keys are throttled per client address: ten failures in 15 minutes earn a `429` with `retry-after` for the rest of the window, and a correct key resets the count. The counter is in memory, so it resets on restart; keep the API on a private network regardless.
+
 The ledger tests apply real event sequences (deposits, immediate and queued payouts, cancellation, book transfers, clawbacks) and check balances, idempotency, request settlement, webhook outbox rows, and the balanced-entry trigger. The API tests exercise authentication, validation, error codes and the health check over HTTP.
 
 ## Contributing
