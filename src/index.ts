@@ -33,11 +33,23 @@ if (app.webhooks) {
 
 await server.listen({ host: config.HOST, port: config.PORT });
 
-const shutdown = async () => {
-  for (const stop of stops) stop();
+let shuttingDown = false;
+const shutdown = async (signal: string) => {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`${signal}: stopping`);
+  // A second signal, or a task that never ends, must not hang the process.
+  const giveUp = setTimeout(() => {
+    console.error("shutdown took more than 20 seconds; exiting anyway");
+    process.exit(1);
+  }, 20_000);
+  giveUp.unref();
+
+  // Stop taking requests, let running tasks finish, then close the database.
   await server.close();
+  await Promise.all(stops.map((stop) => stop()));
   await app.pool.end();
   process.exit(0);
 };
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);
+process.on("SIGINT", () => void shutdown("SIGINT"));
+process.on("SIGTERM", () => void shutdown("SIGTERM"));
