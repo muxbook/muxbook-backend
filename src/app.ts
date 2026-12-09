@@ -52,23 +52,28 @@ export function createApp(config: Config, pool: Pool = createPool(config.DATABAS
 }
 
 /**
- * Runs `task` every `intervalMs`, never overlapping itself. Returns a
- * function that stops the loop.
+ * Runs `task` every `intervalMs`, never overlapping itself. Returns a stop
+ * function: it cancels the next run and resolves once a run already in
+ * progress has finished, so shutdown can wait before closing the database.
  */
-export function every(name: string, intervalMs: number, task: () => Promise<unknown>): () => void {
+export function every(name: string, intervalMs: number, task: () => Promise<unknown>): () => Promise<void> {
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
-  const tick = async () => {
-    try {
-      await task();
-    } catch (error) {
-      console.error(`[${name}] ${(error as Error).message}`);
-    }
-    if (!stopped) timer = setTimeout(tick, intervalMs);
+  let running: Promise<void> = Promise.resolve();
+  const tick = () => {
+    running = (async () => {
+      try {
+        await task();
+      } catch (error) {
+        console.error(`[${name}] ${(error as Error).message}`);
+      }
+      if (!stopped) timer = setTimeout(tick, intervalMs);
+    })();
   };
   timer = setTimeout(tick, 0);
-  return () => {
+  return async () => {
     stopped = true;
     clearTimeout(timer);
+    await running;
   };
 }
