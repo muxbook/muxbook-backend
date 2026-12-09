@@ -29,6 +29,8 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+    # Shutdown lets running tasks finish (up to 20 seconds) before closing the database.
+    stop_grace_period: 30s
 
 volumes:
   pgdata:

@@ -153,6 +153,8 @@ docker compose up -d      # Postgres + backend; API on 127.0.0.1:4000 (MUXBOOK_P
 
 The image runs as the `node` user and reports unhealthy when `/health` returns `503`. To run the image on its own, pass the variables from `.env.example` with `--env-file` and point `DATABASE_URL` at your Postgres.
 
+On `SIGTERM` or `SIGINT` the service stops accepting requests, lets the indexer, reconciler, payout and webhook workers finish what they are doing, then closes the database. It gives up after 20 seconds, so give your supervisor a longer stop timeout (compose sets 30 seconds).
+
 Keys: `FEE_PAYER_SECRET` pays fees and holds no customer funds. `OPERATOR_SECRETS` can move funds within the on-chain limits. Keep `ADMIN_SECRETS` off the API host.
 
 ### Send a test deposit (testnet)
