@@ -17,6 +17,7 @@
     "migrate": "tsx --env-file=.env src/db/migrate.ts",
     "admin": "tsx --env-file=.env src/cli/admin.ts",
     "demo:deposit": "tsx --env-file=.env scripts/demo-deposit.ts",
+    "demo:webhook": "tsx scripts/webhook-receiver.ts",
     "test": "vitest run"
   },
   "dependencies": {
