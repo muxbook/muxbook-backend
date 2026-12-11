@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { migrate } from "../src/db/migrate.js";
 import { createPool, withTransaction, type Pool } from "../src/db/pool.js";
 import { backoffSeconds, MAX_ATTEMPTS, signPayload, WebhookDispatcher } from "../src/webhooks/dispatcher.js";
+import { verifySignature } from "../src/webhooks/verify.js";
 import { enqueueWebhook, listDeliveries, retryDelivery } from "../src/webhooks/outbox.js";
 
 describe("signPayload", () => {
@@ -182,5 +183,38 @@ describe.skipIf(!url)("WebhookDispatcher (postgres)", () => {
     expect(await retryDelivery(pool, "3")).toBe(false);
     expect(await retryDelivery(pool, "999")).toBe(false);
     expect(await retryDelivery(pool, "abc")).toBe(false);
+  });
+});
+
+describe("verifySignature", () => {
+  const secret = "0123456789abcdef";
+  const body = '{"id":"7","type":"payout.sent"}';
+  const now = 1_700_000_000;
+  const header = signPayload(secret, body, now);
+
+  it("accepts what signPayload produced", () => {
+    expect(verifySignature(secret, body, header, now)).toBe("ok");
+  });
+
+  it("rejects a changed body or the wrong secret", () => {
+    expect(verifySignature(secret, body + " ", header, now)).toBe("mismatch");
+    expect(verifySignature("another-secret-value", body, header, now)).toBe("mismatch");
+  });
+
+  it("rejects old and far-future timestamps, but not ones inside the tolerance", () => {
+    expect(verifySignature(secret, body, header, now + 301)).toBe("stale");
+    expect(verifySignature(secret, body, header, now - 301)).toBe("stale");
+    expect(verifySignature(secret, body, header, now + 300)).toBe("ok");
+  });
+
+  it("rejects a missing or malformed header", () => {
+    for (const bad of [undefined, "", "v1=abc", `t=${now}`, `t=${now},v1=short`, `t=abc,v1=${"0".repeat(64)}`]) {
+      expect(verifySignature(secret, body, bad, now)).toBe("malformed");
+    }
+  });
+
+  it("does not accept a valid signature moved to another timestamp", () => {
+    const mac = header.split("v1=")[1]!;
+    expect(verifySignature(secret, body, `t=${now + 1},v1=${mac}`, now)).toBe("mismatch");
   });
 });
