@@ -113,7 +113,7 @@ Set `WEBHOOK_URL` and `WEBHOOK_SECRET`. Each delivery is a `POST` with body `{ i
 Muxbook-Signature: t=<unix seconds>,v1=<hex HMAC-SHA256(secret, "<t>.<body>")>
 ```
 
-Receivers should verify every request. [`src/webhooks/verify.ts`](src/webhooks/verify.ts) is a dependency-free `verifySignature(secret, rawBody, header)` that checks the HMAC in constant time and rejects timestamps more than five minutes away. Give it the raw body, not re-serialized JSON.
+Receivers should verify every request. [`src/webhooks/verify.ts`](src/webhooks/verify.ts) is a dependency-free `verifySignature(secret, rawBody, header)` that checks the HMAC in constant time and rejects timestamps more than five minutes away. Give it the raw body, not re-serialized JSON. To try it locally, run `WEBHOOK_SECRET=<secret> npm run demo:webhook` and set `WEBHOOK_URL=http://localhost:9000/`.
 
 Types: `deposit.received`, `payout.sent`, `payout.queued`, `payout.cancelled`, `payout.failed`, `book_transfer.recorded`, `clawback.detected`, `config.changed`, `reconciliation.mismatch`. Failed deliveries are retried with exponential backoff (10 s doubling, capped at 1 h) up to 12 attempts. Notifications are written in the same transaction as the ledger change they describe.
 
