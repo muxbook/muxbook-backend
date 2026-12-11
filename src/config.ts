@@ -10,7 +10,7 @@ const commaList = (item: z.ZodString) =>
     .transform((s) => s.split(",").map((part) => part.trim()).filter(Boolean))
     .pipe(z.array(item));
 
-const schema = z.object({
+const baseSchema = z.object({
   DATABASE_URL: z.string().min(1),
   HOST: z.string().default("127.0.0.1"),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -31,12 +31,34 @@ const schema = z.object({
   /** Admin keys, used only by the admin CLI. */
   ADMIN_SECRETS: commaList(secretKey).optional(),
 
-  WEBHOOK_URL: z.string().url().optional(),
+  WEBHOOK_URL: z
+    .string()
+    .url()
+    .refine((u) => /^https?:\/\//.test(u), "must be an http(s) URL")
+    .optional(),
   WEBHOOK_SECRET: z.string().min(16).optional(),
 
   INDEXER_POLL_MS: z.coerce.number().int().positive().default(4000),
   RECONCILE_EVERY_MS: z.coerce.number().int().positive().default(60000),
   WEBHOOK_POLL_MS: z.coerce.number().int().positive().default(3000),
+});
+
+/**
+ * Rules that involve more than one variable. A half-configured webhook would
+ * otherwise turn notifications off without saying so, and a mainnet webhook
+ * over plain http would send customer events in the clear.
+ */
+const schema = baseSchema.superRefine((env, ctx) => {
+  if (Boolean(env.WEBHOOK_URL) !== Boolean(env.WEBHOOK_SECRET)) {
+    ctx.addIssue({
+      code: "custom",
+      path: [env.WEBHOOK_URL ? "WEBHOOK_SECRET" : "WEBHOOK_URL"],
+      message: "set WEBHOOK_URL and WEBHOOK_SECRET together, or neither",
+    });
+  }
+  if (env.STELLAR_NETWORK === "mainnet" && env.WEBHOOK_URL && !env.WEBHOOK_URL.startsWith("https://")) {
+    ctx.addIssue({ code: "custom", path: ["WEBHOOK_URL"], message: "must use https on mainnet" });
+  }
 });
 
 export type Config = z.infer<typeof schema> & { networkPassphrase: string };

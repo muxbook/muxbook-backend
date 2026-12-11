@@ -61,6 +61,25 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...valid(), ...override })).toThrowError(new RegExp(variable));
   });
 
+  it("needs the webhook URL and secret together", () => {
+    const url = { WEBHOOK_URL: "https://example.com/hook" };
+    const secretOnly = { WEBHOOK_SECRET: "0123456789abcdef" };
+    expect(() => loadConfig({ ...valid(), ...url })).toThrow(/WEBHOOK_SECRET: set WEBHOOK_URL and WEBHOOK_SECRET together/);
+    expect(() => loadConfig({ ...valid(), ...secretOnly })).toThrow(/WEBHOOK_URL: set WEBHOOK_URL and WEBHOOK_SECRET together/);
+    expect(loadConfig({ ...valid(), ...url, ...secretOnly }).WEBHOOK_URL).toBe("https://example.com/hook");
+  });
+
+  it("allows an http webhook on testnet but not on mainnet", () => {
+    const hook = { WEBHOOK_URL: "http://localhost:9000/hook", WEBHOOK_SECRET: "0123456789abcdef" };
+    expect(loadConfig({ ...valid(), ...hook }).WEBHOOK_URL).toBe("http://localhost:9000/hook");
+    expect(() => loadConfig({ ...valid(), ...hook, STELLAR_NETWORK: "mainnet" })).toThrow(/must use https on mainnet/);
+  });
+
+  it("refuses a webhook URL that is not http(s)", () => {
+    const hook = { WEBHOOK_URL: "ftp://example.com/hook", WEBHOOK_SECRET: "0123456789abcdef" };
+    expect(() => loadConfig({ ...valid(), ...hook })).toThrow(/must be an http\(s\) URL/);
+  });
+
   it("never prints a secret value in its error", () => {
     const bad = "SNOTAREALKEY";
     try {
